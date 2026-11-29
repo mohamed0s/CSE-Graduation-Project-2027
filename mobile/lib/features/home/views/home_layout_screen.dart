@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/i18n/strings.g.dart';
 import 'package:mobile/core/utils/extensions.dart';
 import 'package:mobile/core/widgets/buttons/custom_bottom_nav_bar.dart';
+import 'package:mobile/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:mobile/features/home/views/demo_screen.dart';
 import 'package:mobile/features/home/views/home_screen.dart';
 import 'package:mobile/features/services/views/services_screen.dart';
 import 'package:mobile/generated/style_atoms.dart';
@@ -35,11 +39,9 @@ class _HomeLayoutScreenState extends State<HomeLayoutScreen> {
           style: context.bold20.copyWith(color: context.colorScheme.primary),
         ),
       ),
-      Center(
-        child: Text(
-          t.profile,
-          style: context.bold20.copyWith(color: context.colorScheme.primary),
-        ),
+      BlocProvider(
+        create: (_) => getIt<AuthCubit>(),
+        child: const DemoScreen(),
       ),
     ];
 

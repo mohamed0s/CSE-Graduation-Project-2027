@@ -4,7 +4,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/i18n/strings.g.dart';
 import 'package:mobile/core/routes/app_router.dart';
-import 'package:mobile/core/theme/cubit/theme_cubit.dart';
 import 'package:mobile/core/utils/extensions.dart';
 import 'package:mobile/core/utils/validators.dart';
 import 'package:mobile/core/widgets/background/background_blur_glow.dart';
@@ -33,8 +32,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
         if (state is AuthSuccess) {
@@ -207,22 +204,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ],
-                    ),
-                    //! TODO: Remove test theme toggle
-                    PositionedDirectional(
-                      top: 4.h,
-                      end: 16.w,
-                      child: IconButton(
-                        onPressed: () =>
-                            context.read<ThemeCubit>().toggleTheme(),
-                        icon: Icon(
-                          isDark
-                              ? Icons.light_mode_rounded
-                              : Icons.dark_mode_rounded,
-                          color: context.colorScheme.onSurface,
-                        ),
-                        tooltip: 'Toggle Theme',
-                      ),
                     ),
                   ],
                 ),
