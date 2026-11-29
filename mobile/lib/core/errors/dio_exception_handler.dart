@@ -75,6 +75,13 @@ class DioExceptionHandler {
           errors: _extractValidationErrors(error),
         );
 
+      case 400:
+      case 409:
+        return ServerException(
+          message: _extractMessage(error),
+          statusCode: statusCode,
+        );
+
       // -----------------------------------------------------------------------
       // 5xx - Server Errors
       // -----------------------------------------------------------------------
@@ -126,16 +133,9 @@ class DioExceptionHandler {
 
     // JSON object response.
     if (data is Map<String, dynamic>) {
-      final message = data['message'];
-
-      if (message is String && message.isNotEmpty) {
-        return message;
-      }
-
-      final errorMessage = data['error'];
-
-      if (errorMessage is String && errorMessage.isNotEmpty) {
-        return errorMessage;
+      for (final key in ['detail', 'message', 'title', 'error']) {
+        final value = data[key];
+        if (value is String && value.isNotEmpty) return value;
       }
     }
 
