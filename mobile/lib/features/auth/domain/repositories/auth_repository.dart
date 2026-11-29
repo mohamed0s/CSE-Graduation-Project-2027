@@ -1,8 +1,21 @@
 import 'package:dartz/dartz.dart';
 import '../../../../core/errors/failure.dart';
-import '../entities/auth_entity.dart';
+import '../entities/user_entity.dart';
 
 abstract class AuthRepository {
-  Future<Either<Failure, List<AuthEntity>>> getAuths();
-  Future<Either<Failure, AuthEntity>> getAuthById(String id);
+  Future<Either<Failure, UserEntity>> login({
+    required String phoneNumber,
+    required String password,
+  });
+
+  Future<Either<Failure, UserEntity>> register({
+    required String fullName,
+    required String phoneNumber,
+    required String email,
+    required String password,
+  });
+
+  Future<Either<Failure, UserEntity>> getCurrentUser();
+
+  Future<Either<Failure, void>> logout();
 }

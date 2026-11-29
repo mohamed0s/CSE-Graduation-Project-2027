@@ -1,4 +1,4 @@
-import '../../domain/entities/auth_entity.dart';
+import '../../domain/entities/user_entity.dart';
 
 class AuthModel extends AuthEntity {
   const AuthModel({required super.id, required super.name});
