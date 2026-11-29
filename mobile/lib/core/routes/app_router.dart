@@ -24,11 +24,11 @@ abstract class AppRouter {
   static const String services = '/services';
 
   static final GoRouter router = GoRouter(
-    initialLocation: AppRouter.homelayout,
+    initialLocation: AppRouter.login,
     routes: [
       GoRoute(
         path: AppRouter.splash,
-        builder: (context, state) => const HomeLayoutScreen(),
+        builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(
         path: AppRouter.login,

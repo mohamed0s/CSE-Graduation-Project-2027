@@ -14,6 +14,6 @@ class AppConfig {
   static String get baseUrl {
     return isProduction
         ? 'https://api.production.com' //will be replaced with the actual production URL
-        : 'https://api.development.com'; //will be replaced with the actual development URL
+        : 'http://10.0.2.2:7000/api/v1'; //will be replaced with the actual development URL
   }
 }
