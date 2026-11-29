@@ -3,8 +3,15 @@ import 'package:dio/dio.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';
 import 'package:mobile/core/api/api_consumer.dart';
 import 'package:mobile/core/api/dio_api_consumer.dart';
+import 'package:mobile/core/cache/cache_helper.dart';
+import 'package:mobile/core/cache/shared_preferenece_key.dart';
 import 'package:mobile/core/location/cubit/location_cubit.dart';
 import 'package:mobile/core/location/repository/location_repository.dart';
+import 'package:mobile/features/auth/data/datasources/auth_remote_datasource.dart';
+import 'package:mobile/features/auth/data/datasources/auth_remote_datasource_impl.dart';
+import 'package:mobile/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../network/network_info.dart';
 import '../api/api_interceptors.dart';
@@ -34,6 +41,13 @@ Future<void> init() async {
     );
 
     dio.interceptors.add(ApiInterceptor());
+    dio.interceptors.add(
+      AuthInterceptor(
+        getToken: () async => CacheHelper.instance.getDataString(
+          key: SharedPrefereneceKey.accesstoken,
+        ),
+      ),
+    );
 
     // Add pretty logger in debug mode
     if (AppConfig.enableLogging) {
@@ -61,6 +75,15 @@ Future<void> init() async {
   getIt.registerFactory<LocationCubit>(
     () => LocationCubit(getIt<LocationRepository>()),
   );
+
+  //! Auth
+  getIt.registerLazySingleton<AuthRemoteDataSource>(
+    () => AuthRemoteDataSourceImpl(apiConsumer: getIt()),
+  );
+  getIt.registerLazySingleton<AuthRepository>(
+    () => AuthRepositoryImpl(remoteDataSource: getIt()),
+  );
+  getIt.registerFactory<AuthCubit>(() => AuthCubit(authRepository: getIt()));
 
   // Register your dependencies here
   // Example:
