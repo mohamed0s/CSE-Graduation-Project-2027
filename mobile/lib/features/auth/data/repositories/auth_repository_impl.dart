@@ -1,9 +1,12 @@
 import 'package:dartz/dartz.dart';
-import '../../../../core/errors/failure.dart';
-import '../../../../core/errors/exceptions.dart';
+import 'package:mobile/core/cache/cache_helper.dart';
+import 'package:mobile/core/cache/shared_preferenece_key.dart';
+import 'package:mobile/core/errors/exceptions.dart';
+import 'package:mobile/core/errors/failure.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
+import '../models/auth_response_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
@@ -11,26 +14,103 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({required this.remoteDataSource});
 
   @override
-  Future<Either<Failure, List<AuthEntity>>> getAuths() async {
+  Future<Either<Failure, UserEntity>> login({
+    required String phoneNumber,
+    required String password,
+  }) async {
     try {
-      final result = await remoteDataSource.getAuths();
-      return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message));
+      final authResponse = await remoteDataSource.login(
+        phoneNumber: phoneNumber,
+        password: password,
+      );
+      await _saveSession(authResponse);
+      return Right(authResponse.user);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message));
+    } on AppException catch (e) {
+      return Left(ServerFailure(message: e.message));
     }
   }
 
   @override
-  Future<Either<Failure, AuthEntity>> getAuthById(String id) async {
+  Future<Either<Failure, UserEntity>> register({
+    required String fullName,
+    required String phoneNumber,
+    required String email,
+    required String password,
+  }) async {
     try {
-      final result = await remoteDataSource.getAuthById(id);
-      return Right(result);
-    } on ServerException catch (e) {
-      return Left(ServerFailure(message: e.message));
+      final authResponse = await remoteDataSource.register(
+        fullName: fullName,
+        phoneNumber: phoneNumber,
+        email: email,
+        password: password,
+      );
+      await _saveSession(authResponse);
+      return Right(authResponse.user);
     } on NetworkException catch (e) {
       return Left(NetworkFailure(message: e.message));
+    } on AppException catch (e) {
+      return Left(ServerFailure(message: e.message));
     }
+  }
+
+  @override
+  Future<Either<Failure, UserEntity>> getCurrentUser() async {
+    try {
+      final user = await remoteDataSource.getCurrentUser();
+      return Right(user);
+    } on NetworkException catch (e) {
+      return Left(NetworkFailure(message: e.message));
+    } on AppException catch (e) {
+      return Left(ServerFailure(message: e.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> logout() async {
+    try {
+      final refreshToken =
+          CacheHelper.instance.getDataString(
+            key: SharedPrefereneceKey.refreshtoken,
+          ) ??
+          '';
+      if (refreshToken.isNotEmpty) {
+        await remoteDataSource.logout(refreshToken);
+      }
+      await _clearSession();
+      return const Right(null);
+    } on AppException catch (e) {
+      await _clearSession();
+      return Left(ServerFailure(message: e.message));
+    }
+  }
+
+  Future<void> _saveSession(AuthResponseModel response) async {
+    await CacheHelper.instance.saveData(
+      key: SharedPrefereneceKey.accesstoken,
+      value: response.accessToken,
+    );
+    await CacheHelper.instance.saveData(
+      key: SharedPrefereneceKey.refreshtoken,
+      value: response.refreshToken,
+    );
+    await CacheHelper.instance.saveData(
+      key: SharedPrefereneceKey.isLogin,
+      value: true,
+    );
+  }
+
+  Future<void> _clearSession() async {
+    await CacheHelper.instance.removeData(
+      key: SharedPrefereneceKey.accesstoken,
+    );
+    await CacheHelper.instance.removeData(
+      key: SharedPrefereneceKey.refreshtoken,
+    );
+    await CacheHelper.instance.saveData(
+      key: SharedPrefereneceKey.isLogin,
+      value: false,
+    );
   }
 }
