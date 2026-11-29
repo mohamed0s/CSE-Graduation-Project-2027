@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:mobile/core/cache/cache_helper.dart';
-import 'package:mobile/core/cache/shared_preferenece_key.dart';
+import 'package:mobile/core/cache/shared_preferences_key.dart';
 import 'package:mobile/core/errors/exceptions.dart';
 import 'package:mobile/core/errors/failure.dart';
 import '../../domain/entities/user_entity.dart';
@@ -72,7 +72,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final refreshToken =
           CacheHelper.instance.getDataString(
-            key: SharedPrefereneceKey.refreshtoken,
+            key: SharedPreferencesKey.refreshtoken,
           ) ??
           '';
       if (refreshToken.isNotEmpty) {
@@ -88,28 +88,28 @@ class AuthRepositoryImpl implements AuthRepository {
 
   Future<void> _saveSession(AuthResponseModel response) async {
     await CacheHelper.instance.saveData(
-      key: SharedPrefereneceKey.accesstoken,
+      key: SharedPreferencesKey.accesstoken,
       value: response.accessToken,
     );
     await CacheHelper.instance.saveData(
-      key: SharedPrefereneceKey.refreshtoken,
+      key: SharedPreferencesKey.refreshtoken,
       value: response.refreshToken,
     );
     await CacheHelper.instance.saveData(
-      key: SharedPrefereneceKey.isLogin,
+      key: SharedPreferencesKey.isLogin,
       value: true,
     );
   }
 
   Future<void> _clearSession() async {
     await CacheHelper.instance.removeData(
-      key: SharedPrefereneceKey.accesstoken,
+      key: SharedPreferencesKey.accesstoken,
     );
     await CacheHelper.instance.removeData(
-      key: SharedPrefereneceKey.refreshtoken,
+      key: SharedPreferencesKey.refreshtoken,
     );
     await CacheHelper.instance.saveData(
-      key: SharedPrefereneceKey.isLogin,
+      key: SharedPreferencesKey.isLogin,
       value: false,
     );
   }

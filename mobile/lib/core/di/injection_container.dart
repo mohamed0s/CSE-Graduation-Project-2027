@@ -4,7 +4,7 @@ import 'package:internet_connection_checker/internet_connection_checker.dart';
 import 'package:mobile/core/api/api_consumer.dart';
 import 'package:mobile/core/api/dio_api_consumer.dart';
 import 'package:mobile/core/cache/cache_helper.dart';
-import 'package:mobile/core/cache/shared_preferenece_key.dart';
+import 'package:mobile/core/cache/shared_preferences_key.dart';
 import 'package:mobile/core/location/cubit/location_cubit.dart';
 import 'package:mobile/core/location/repository/location_repository.dart';
 import 'package:mobile/features/auth/data/datasources/auth_remote_datasource.dart';
@@ -44,7 +44,7 @@ Future<void> init() async {
     dio.interceptors.add(
       AuthInterceptor(
         getToken: () async => CacheHelper.instance.getDataString(
-          key: SharedPrefereneceKey.accesstoken,
+          key: SharedPreferencesKey.accesstoken,
         ),
       ),
     );

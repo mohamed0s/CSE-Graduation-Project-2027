@@ -1,4 +1,9 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/cache/cache_helper.dart';
+import 'package:mobile/core/cache/shared_preferences_key.dart';
+import 'package:mobile/core/di/injection_container.dart';
+import 'package:mobile/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:mobile/features/home/views/home_layout_screen.dart';
 import 'package:mobile/features/auth/presentation/pages/forgot_password_screen.dart';
 import 'package:mobile/features/auth/presentation/pages/login_screen.dart';
@@ -24,7 +29,10 @@ abstract class AppRouter {
   static const String services = '/services';
 
   static final GoRouter router = GoRouter(
-    initialLocation: AppRouter.login,
+    initialLocation:
+        CacheHelper.instance.getData(key: SharedPreferencesKey.isLogin) == true
+        ? AppRouter.homelayout
+        : AppRouter.login,
     routes: [
       GoRoute(
         path: AppRouter.splash,
@@ -32,11 +40,17 @@ abstract class AppRouter {
       ),
       GoRoute(
         path: AppRouter.login,
-        builder: (context, state) => const LoginScreen(),
+        builder: (context, state) => BlocProvider(
+          create: (_) => getIt<AuthCubit>(),
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: AppRouter.signup,
-        builder: (context, state) => const SignupScreen(),
+        builder: (context, state) => BlocProvider(
+          create: (_) => getIt<AuthCubit>(),
+          child: const SignupScreen(),
+        ),
       ),
       GoRoute(
         path: AppRouter.otpVerification,
