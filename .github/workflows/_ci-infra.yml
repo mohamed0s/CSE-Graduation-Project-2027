@@ -1,0 +1,38 @@
+name: CI - Infra
+
+# Reusable workflow called by ci.yml when `infra/` or this file changes.
+# M1c / M2 plug Docker Compose config and Terraform checks in here.
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check infra files presence
+        run: |
+          tf_files=$(find infra -type f -name '*.tf')
+          # Ignore comment-only docker-compose.yml placeholder on main.
+          compose_active=false
+          if [[ -f "infra/docker-compose.yml" ]] && grep -qE '^[^#[:space:]]' infra/docker-compose.yml; then
+            compose_active=true
+          fi
+          if [[ -z "$tf_files" && "$compose_active" == "false" ]]; then
+            echo "::notice::No active Terraform or Compose config under infra/ yet — skipping Infra CI."
+            exit 0
+          fi
+          echo "::notice::Infra config found — M1c/M2 checks will run here."

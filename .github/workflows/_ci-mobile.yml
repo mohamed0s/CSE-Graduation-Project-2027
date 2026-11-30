@@ -1,0 +1,32 @@
+name: CI - Mobile
+
+# Reusable workflow called by ci.yml when `mobile/` or this file changes.
+# M1b-4 plugs Flutter analyze / test / debug APK steps in here.
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check mobile project presence
+        run: |
+          if [[ ! -f "mobile/pubspec.yaml" ]]; then
+            echo "::notice::No mobile/pubspec.yaml found yet — skipping Mobile CI."
+            exit 0
+          fi
+          echo "::notice::Mobile project found — M1b Flutter mobile steps will run here."

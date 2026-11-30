@@ -1,0 +1,32 @@
+name: CI - Frontend
+
+# Reusable workflow called by ci.yml when `frontend/` or this file changes.
+# M1b-3 plugs Flutter Web pub get / analyze / test / build steps in here.
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check frontend project presence
+        run: |
+          if [[ ! -f "frontend/pubspec.yaml" ]]; then
+            echo "::notice::No frontend/pubspec.yaml found yet — skipping Frontend CI."
+            exit 0
+          fi
+          echo "::notice::Frontend project found — M1b Flutter web steps will run here."
