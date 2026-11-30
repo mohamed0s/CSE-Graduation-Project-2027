@@ -1,14 +1,14 @@
 # Each team automatically gets requested for review on their folder.
-# Replace the @usernames with your teammates' GitHub usernames.
+# Last matching pattern wins; every handle must have write access to this repo.
 
 *               @mohamed0s
 
-/backend/       @backend-dev-username
-/frontend/      @frontend-dev-username
-/mobile/        @flutter-dev-username
-/ai/            @ai-dev-username
-/design/        @uiux-username
-/infra/         @devops-username
-/.github/       @devops-username
+/backend/       @AhmedHamed408 @salma-118 @shahdaymansalem
+# /frontend/    unassigned yet — falls back to * (@mohamed0s)
+/mobile/        @mahmoudAbdelghani2 @mohammed069 @AlyaaElshaffei
+/ai/            @amlhesham11 @doniaesam530 @buggYateer
+# /design/      unassigned yet — falls back to * (@mohamed0s)
+/infra/         @mohamed0s @TassneemAmer
+/.github/       @mohamed0s @TassneemAmer
 
-/docs/api/      @backend-dev-username @ai-dev-username
+/docs/api/      @AhmedHamed408 @salma-118 @shahdaymansalem @amlhesham11 @doniaesam530 @buggYateer
