@@ -1,14 +1,15 @@
 services:
   postgres:
-    image: postgis/postgis:16-3.4
+    image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
     container_name: finda-postgres-local
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-finda}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finda_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-finda_dev}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - finda_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,6 +17,63 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "\
+        Host=postgres;Port=5432;Database=${POSTGRES_DB:-finda_dev};\
+        Username=${POSTGRES_USER:-finda};Password=${POSTGRES_PASSWORD:-finda_dev_password}"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: finda-backend-api
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-5000}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__Default: "\
+        Host=postgres;Port=5432;Database=${POSTGRES_DB:-finda_dev};\
+        Username=${POSTGRES_USER:-finda};Password=${POSTGRES_PASSWORD:-finda_dev_password}"
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai:8000}
+      Jwt__Secret: ${Jwt__Secret:?Set Jwt__Secret (min 32 chars) in .env}
+      Jwt__Issuer: ${Jwt__Issuer:-finda-api}
+      Jwt__Audience: ${Jwt__Audience:-finda-clients}
+      Jwt__AccessTokenMinutes: ${Jwt__AccessTokenMinutes:-15}
+      Jwt__RefreshTokenDays: ${Jwt__RefreshTokenDays:-14}
+      Cors__AllowedOrigins__0: ${Cors__AllowedOrigins__0:-http://localhost:3000}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   finda_pgdata:
