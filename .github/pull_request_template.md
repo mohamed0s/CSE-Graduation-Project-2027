@@ -21,3 +21,7 @@
 - [ ] It builds and runs locally
 - [ ] No secrets / API keys committed
 - [ ] Updated `docs/api/` if I changed an endpoint
+
+## Testing
+
+- [ ] I ran tests locally
