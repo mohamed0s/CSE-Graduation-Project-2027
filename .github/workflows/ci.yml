@@ -1,0 +1,198 @@
+name: CI
+
+# Always run this workflow on PRs to main, pushes to main, and merge queues.
+# Do NOT add a top-level `paths:` filter here: if a PR only edits docs, the
+# workflow would be skipped and the required `CI passed` check would stay
+# "pending" forever, locking the merge button.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+
+# Least privilege: strip all default GITHUB_TOKEN permissions.
+# Caller jobs must explicitly grant the permissions needed by each `_ci-*.yml`
+# reusable workflow (a called workflow can narrow permissions, never escalate).
+permissions: {}
+
+# Cancel outdated CI runs when new commits are pushed to the same PR.
+# Never cancel runs on `push` to `main` so main always keeps full CI history.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+# Explicit bash enables `set -eo pipefail` automatically on Linux runners.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. SCOUT: detect which team folders (or reusable workflows) changed
+  # ---------------------------------------------------------------------------
+  changes:
+    name: Detect changed folders
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read        # Needed for git diff on push / merge_group
+      pull-requests: read   # Needed for GitHub PR Files API on pull_request
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      ai: ${{ steps.filter.outputs.ai }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      design: ${{ steps.filter.outputs.design }}
+      infra: ${{ steps.filter.outputs.infra }}
+      workflows: ${{ steps.filter.outputs.workflows }}
+    steps:
+      # On pull_request, paths-filter calls the GitHub API (no clone needed).
+      # On push / merge_group, there is no PR, so we clone full git history
+      # (`fetch-depth: 0`) so git diff works even after wiping credentials.
+      - name: Checkout repository for git diff (push and merge_group)
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect changed paths
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/_ci-backend.yml'
+            ai:
+              - 'ai/**'
+              - '.github/workflows/_ci-ai.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/_ci-frontend.yml'
+            mobile:
+              - 'mobile/**'
+              - '.github/workflows/_ci-mobile.yml'
+            design:
+              - 'design/**'
+              - '.github/workflows/_ci-design.yml'
+            infra:
+              - 'infra/**'
+              - '.github/workflows/_ci-infra.yml'
+            workflows:
+              - '.github/workflows/ci.yml'
+
+  # ---------------------------------------------------------------------------
+  # 2. PER-TEAM REUSABLE WORKFLOWS
+  # Editing `_ci-<team>.yml` runs only that team; editing `ci.yml` runs all 6.
+  # ---------------------------------------------------------------------------
+  backend:
+    name: Backend CI
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-backend.yml
+
+  ai:
+    name: AI CI
+    needs: [changes]
+    if: needs.changes.outputs.ai == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-ai.yml
+
+  frontend:
+    name: Frontend CI
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-frontend.yml
+
+  mobile:
+    name: Mobile CI
+    needs: [changes]
+    if: needs.changes.outputs.mobile == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-mobile.yml
+
+  design:
+    name: Design CI
+    needs: [changes]
+    if: needs.changes.outputs.design == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-design.yml
+
+  infra:
+    name: Infra CI
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true' || needs.changes.outputs.workflows == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_ci-infra.yml
+
+  # ---------------------------------------------------------------------------
+  # 3. GATE: the single required status check on `main` (W1-5)
+  # Always runs, fails if `changes` failed or any team job failed/cancelled.
+  # ---------------------------------------------------------------------------
+  ci-passed:
+    name: CI passed
+    needs: [changes, backend, ai, frontend, mobile, design, infra]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Evaluate all CI jobs
+        # Pass GitHub expressions via env vars (never inline in `run:`) to avoid shell injection.
+        env:
+          RES_CHANGES: ${{ needs.changes.result }}
+          RES_BACKEND: ${{ needs.backend.result }}
+          RES_AI: ${{ needs.ai.result }}
+          RES_FRONTEND: ${{ needs.frontend.result }}
+          RES_MOBILE: ${{ needs.mobile.result }}
+          RES_DESIGN: ${{ needs.design.result }}
+          RES_INFRA: ${{ needs.infra.result }}
+        run: |
+          {
+            echo "### CI Summary"
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "| changes | ${RES_CHANGES} |"
+            echo "| backend | ${RES_BACKEND} |"
+            echo "| ai | ${RES_AI} |"
+            echo "| frontend | ${RES_FRONTEND} |"
+            echo "| mobile | ${RES_MOBILE} |"
+            echo "| design | ${RES_DESIGN} |"
+            echo "| infra | ${RES_INFRA} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          failed=0
+          # If `changes` fails, GitHub skips all team jobs; catch that here.
+          if [[ "$RES_CHANGES" != "success" ]]; then
+            echo "::error::Job 'changes' did not succeed (result: ${RES_CHANGES})."
+            failed=1
+          fi
+
+          # Team jobs may be `success` (ran and passed) or `skipped` (untouched).
+          for pair in \
+            "backend:${RES_BACKEND}" \
+            "ai:${RES_AI}" \
+            "frontend:${RES_FRONTEND}" \
+            "mobile:${RES_MOBILE}" \
+            "design:${RES_DESIGN}" \
+            "infra:${RES_INFRA}"
+          do
+            job="${pair%%:*}"
+            res="${pair#*:}"
+            if [[ "$res" != "success" && "$res" != "skipped" ]]; then
+              echo "::error::Job '${job}' failed gate (result: ${res})."
+              failed=1
+            fi
+          done
+
+          exit "$failed"
