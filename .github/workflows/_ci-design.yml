@@ -1,7 +1,6 @@
 name: CI - Design
 
-# Reusable workflow called by ci.yml when `design/` or this file changes.
-# M1b-5 plugs UI/UX asset size and format validation steps in here.
+# Reusable workflow called by ci.yml.
 on:
   workflow_call:
 
@@ -12,22 +11,24 @@ defaults:
     shell: bash
 
 jobs:
-  check:
-    name: Check
+  validate:
+    name: Validate Design Assets
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
     permissions:
       contents: read
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check design assets presence
-        run: |
-          assets=$(find design -type f ! -name 'README.md' ! -name '.gitkeep')
-          if [[ -z "$assets" ]]; then
-            echo "::notice::No design assets committed yet — skipping Design CI."
-            exit 0
-          fi
-          echo "::notice::Design assets found — M1b asset validation will run here."
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate design assets
+        run: python design/scripts/validate_assets.py
