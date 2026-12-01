@@ -1,7 +1,5 @@
 name: CI - Backend
 
-# Reusable workflow called by ci.yml when `backend/` or this file changes.
-# M1b-1 plugs .NET restore / build / test steps in here.
 on:
   workflow_call:
 
@@ -13,20 +11,51 @@ defaults:
 
 jobs:
   check:
-    name: Check
+    name: Build & Test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Check backend project presence
+        id: backend
         run: |
-          if ! compgen -G "backend/*.sln" > /dev/null; then
-            echo "::notice::No backend/*.sln found yet — skipping Backend CI."
-            exit 0
+          if [[ -f "backend/Backend.sln" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Backend solution found."
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Backend solution not present in this branch yet. Skipping backend tests."
           fi
-          echo "::notice::Backend solution found — M1b build/test steps will run here."
+
+      - name: Setup .NET SDK
+        if: steps.backend.outputs.present == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+
+      - name: Display .NET version
+        if: steps.backend.outputs.present == 'true'
+        run: dotnet --version
+
+      - name: Restore dependencies
+        if: steps.backend.outputs.present == 'true'
+        run: dotnet restore backend/Backend.sln
+
+      - name: Build solution
+        if: steps.backend.outputs.present == 'true'
+        run: dotnet build backend/Backend.sln --no-restore
+
+      - name: Run unit tests
+        if: steps.backend.outputs.present == 'true'
+        run: dotnet test backend/tests/Backend.UnitTests/Backend.UnitTests.csproj --no-build --no-restore
+
+      - name: Run integration tests
+        if: steps.backend.outputs.present == 'true'
+        run: dotnet test backend/tests/Backend.IntegrationTests/Backend.IntegrationTests.csproj --no-build --no-restore
