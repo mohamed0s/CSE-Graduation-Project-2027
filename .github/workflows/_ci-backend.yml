@@ -1,0 +1,32 @@
+name: CI - Backend
+
+# Reusable workflow called by ci.yml when `backend/` or this file changes.
+# M1b-1 plugs .NET restore / build / test steps in here.
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check backend project presence
+        run: |
+          if ! compgen -G "backend/*.sln" > /dev/null; then
+            echo "::notice::No backend/*.sln found yet — skipping Backend CI."
+            exit 0
+          fi
+          echo "::notice::Backend solution found — M1b build/test steps will run here."
