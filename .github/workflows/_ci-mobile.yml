@@ -1,7 +1,6 @@
 name: CI - Mobile
 
-# Reusable workflow called by ci.yml when `mobile/` or this file changes.
-# M1b-4 plugs Flutter analyze / test / debug APK steps in here.
+# Reusable workflow called by ci.yml when mobile/ or this file changes.
 on:
   workflow_call:
 
@@ -13,20 +12,54 @@ defaults:
 
 jobs:
   check:
-    name: Check
+    name: Flutter Analyze, Test & Build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+
     permissions:
       contents: read
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Check mobile project presence
+        id: project
         run: |
           if [[ ! -f "mobile/pubspec.yaml" ]]; then
-            echo "::notice::No mobile/pubspec.yaml found yet — skipping Mobile CI."
-            exit 0
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No mobile/pubspec.yaml found. Skipping Mobile CI."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Mobile project found."
           fi
-          echo "::notice::Mobile project found — M1b Flutter mobile steps will run here."
+
+      - name: Set up Flutter
+        if: steps.project.outputs.present == 'true'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        if: steps.project.outputs.present == 'true'
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze Flutter code
+        if: steps.project.outputs.present == 'true'
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        if: steps.project.outputs.present == 'true'
+        working-directory: mobile
+        run: flutter test
+
+      - name: Build Android debug APK
+        if: steps.project.outputs.present == 'true'
+        working-directory: mobile
+        run: flutter build apk --debug
