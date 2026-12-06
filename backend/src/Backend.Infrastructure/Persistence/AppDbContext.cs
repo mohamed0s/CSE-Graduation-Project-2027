@@ -9,11 +9,13 @@ using Backend.Domain.Marketplace;
 using Backend.Domain.Providers;
 using Backend.Domain.Reviews;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Backend.Infrastructure.Persistence;
 
 /// <summary>
-/// Primary EF Core DbContext for FINDA (PostgreSQL + PostGIS, 32 tables).
+/// Primary EF Core DbContext for FINDA (PostgreSQL + PostGIS).
 /// </summary>
 public class AppDbContext : DbContext, IAppDbContext
 {
@@ -26,6 +28,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PhoneOtp> PhoneOtps => Set<PhoneOtp>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
 
     public DbSet<Zone> Zones => Set<Zone>();
@@ -59,6 +63,57 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<Review> Reviews => Set<Review>();
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
+        Database.BeginTransactionAsync(cancellationToken);
+
+    public async Task LockUserForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (Database.IsNpgsql())
+        {
+            await Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM users WHERE id = {userId} FOR UPDATE",
+                cancellationToken);
+        }
+    }
+
+    public async Task LockPhoneScopeAsync(string normalizedPhone, CancellationToken cancellationToken = default)
+    {
+        if (Database.IsNpgsql())
+        {
+            await Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({normalizedPhone}, 0))",
+                cancellationToken);
+        }
+    }
+
+    public async Task LockRegistrationScopeAsync(string normalizedEmail, string normalizedPhone, CancellationToken cancellationToken = default)
+    {
+        if (!Database.IsNpgsql())
+        {
+            return;
+        }
+
+        var emailKey = $"email:{normalizedEmail}";
+        var phoneKey = $"phone:{normalizedPhone}";
+        var (first, second) = string.CompareOrdinal(emailKey, phoneKey) <= 0
+            ? (emailKey, phoneKey)
+            : (phoneKey, emailKey);
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({first}, 0)), pg_advisory_xact_lock(hashtextextended({second}, 0))",
+            cancellationToken);
+    }
+
+    public Task<int> TryConsumePasswordResetTokenAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        return PasswordResetTokens
+            .Where(t => t.TokenHash == tokenHash && t.UsedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
+    }
+
+    public bool IsUniqueConstraintViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

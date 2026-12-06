@@ -1354,6 +1354,144 @@ namespace Backend.Infrastructure.Persistence.Migrations
                     b.ToTable("customer_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("Backend.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_password_reset_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("uq_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_password_reset_tokens_user_id");
+
+                    b.ToTable("password_reset_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Backend.Domain.Identity.PhoneOtp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("DeliveryFailed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("delivery_failed");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("InvalidatedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("invalidated_at");
+
+                    b.Property<int>("MaxAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5)
+                        .HasColumnName("max_attempts");
+
+                    b.Property<string>("OtpHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("otp_hash");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("phone_number");
+
+                    b.Property<DateTimeOffset>("ResendAvailableAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("resend_available_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_phone_otps");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_phone_otps_expires_at");
+
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uq_phone_otps_active_phone")
+                        .HasFilter("consumed_at IS NULL AND invalidated_at IS NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_phone_otps_active_user")
+                        .HasFilter("consumed_at IS NULL AND invalidated_at IS NULL");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_phone_otps_user_id_created_at");
+
+                    b.ToTable("phone_otps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_phone_otps_attempts", "attempts >= 0 AND attempts <= max_attempts");
+
+                            t.HasCheckConstraint("ck_phone_otps_expiry", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_phone_otps_state", "NOT (consumed_at IS NOT NULL AND invalidated_at IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Backend.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1482,16 +1620,21 @@ namespace Backend.Infrastructure.Persistence.Migrations
                         .HasColumnName("password_hash");
 
                     b.Property<string>("PhoneNumber")
+                        .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)")
                         .HasColumnName("phone_number");
+
+                    b.Property<DateTimeOffset?>("PhoneVerifiedAt")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("phone_verified_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)")
-                        .HasDefaultValue("ACTIVE")
+                        .HasDefaultValue("PENDING_VERIFICATION")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -1507,9 +1650,19 @@ namespace Backend.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("uq_users_email");
 
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uq_users_phone_number");
+
                     b.ToTable("users", null, t =>
                         {
-                            t.HasCheckConstraint("ck_users_status", "status IN ('ACTIVE','SUSPENDED','DELETED')");
+                            t.HasCheckConstraint("ck_users_email_normalized", "email = lower(btrim(email))");
+
+                            t.HasCheckConstraint("ck_users_phone_number_e164", "phone_number ~ '^\\+[1-9][0-9]{7,14}$'");
+
+                            t.HasCheckConstraint("ck_users_status", "status IN ('PENDING_VERIFICATION','ACTIVE','SUSPENDED','DELETED')");
+
+                            t.HasCheckConstraint("ck_users_status_phone_verified", "(status = 'ACTIVE' AND phone_verified_at IS NOT NULL) OR (status = 'PENDING_VERIFICATION' AND phone_verified_at IS NULL) OR (status IN ('SUSPENDED','DELETED'))");
                         });
                 });
 
@@ -2464,6 +2617,30 @@ namespace Backend.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.HasOne("Backend.Domain.Identity.User", "User")
+                        .WithMany("PasswordResetTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_password_reset_tokens_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Identity.PhoneOtp", b =>
+                {
+                    b.HasOne("Backend.Domain.Identity.User", "User")
+                        .WithMany("PhoneOtps")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_phone_otps_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Backend.Domain.Identity.RefreshToken", b =>
                 {
                     b.HasOne("Backend.Domain.Identity.RefreshToken", "ReplacedByToken")
@@ -2739,6 +2916,10 @@ namespace Backend.Infrastructure.Persistence.Migrations
                     b.Navigation("CustomerProfile");
 
                     b.Navigation("OwnedProviders");
+
+                    b.Navigation("PasswordResetTokens");
+
+                    b.Navigation("PhoneOtps");
 
                     b.Navigation("RefreshTokens");
 

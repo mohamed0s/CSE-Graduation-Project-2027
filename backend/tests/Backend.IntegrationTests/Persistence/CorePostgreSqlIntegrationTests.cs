@@ -68,7 +68,10 @@ public class CorePostgreSqlIntegrationTests : IAsyncLifetime
             Id = Guid.NewGuid(),
             Email = "owner@finda.test",
             PasswordHash = "hashed",
-            FullName = "Omar Owner"
+            FullName = "Omar Owner",
+            PhoneNumber = "+201000000001",
+            PhoneVerifiedAt = DateTimeOffset.UtcNow,
+            Status = UserStatus.ACTIVE
         };
 
         var restaurantProvider = new Provider

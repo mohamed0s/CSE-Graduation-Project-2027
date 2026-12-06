@@ -25,7 +25,7 @@ public class CoreModelConfigurationTests
         context.GetService<IDesignTimeModel>().Model;
 
     [Fact]
-    public void Model_ShouldContainAll32ApprovedTables()
+    public void Model_ShouldContainAll34ApprovedTables()
     {
         using var context = CreateNpgsqlContext();
         var tableNames = context.Model.GetEntityTypes()
@@ -33,7 +33,9 @@ public class CoreModelConfigurationTests
             .OrderBy(n => n)
             .ToList();
 
-        Assert.Equal(32, tableNames.Count);
+        Assert.Equal(34, tableNames.Count);
+        Assert.Contains("phone_otps", tableNames);
+        Assert.Contains("password_reset_tokens", tableNames);
         Assert.Contains("providers", tableNames);
         Assert.Contains("provider_locations", tableNames);
         Assert.Contains("zones", tableNames);

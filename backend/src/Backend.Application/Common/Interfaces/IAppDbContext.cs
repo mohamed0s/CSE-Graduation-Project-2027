@@ -7,11 +7,12 @@ using Backend.Domain.Marketplace;
 using Backend.Domain.Providers;
 using Backend.Domain.Reviews;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Backend.Application.Common.Interfaces;
 
 /// <summary>
-/// Abstraction over the PostgreSQL database context for Application services (32 tables).
+/// Abstraction over the PostgreSQL database context for Application services.
 /// </summary>
 public interface IAppDbContext
 {
@@ -19,6 +20,8 @@ public interface IAppDbContext
     DbSet<Role> Roles { get; }
     DbSet<UserRole> UserRoles { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<PhoneOtp> PhoneOtps { get; }
+    DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<CustomerProfile> CustomerProfiles { get; }
 
     DbSet<Zone> Zones { get; }
@@ -53,5 +56,11 @@ public interface IAppDbContext
     DbSet<NotificationPreference> NotificationPreferences { get; }
     DbSet<Review> Reviews { get; }
 
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+    Task LockUserForUpdateAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task LockPhoneScopeAsync(string normalizedPhone, CancellationToken cancellationToken = default);
+    Task LockRegistrationScopeAsync(string normalizedEmail, string normalizedPhone, CancellationToken cancellationToken = default);
+    Task<int> TryConsumePasswordResetTokenAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default);
+    bool IsUniqueConstraintViolation(DbUpdateException exception);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

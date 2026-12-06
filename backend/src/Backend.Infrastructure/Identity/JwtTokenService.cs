@@ -14,11 +14,16 @@ namespace Backend.Infrastructure.Identity;
 public sealed class JwtTokenService : ITokenService
 {
     private readonly JwtOptions _options;
+    private readonly PasswordResetOptions _passwordResetOptions;
     private readonly IDateTimeProvider _clock;
 
-    public JwtTokenService(IOptions<JwtOptions> options, IDateTimeProvider clock)
+    public JwtTokenService(
+        IOptions<JwtOptions> options,
+        IOptions<PasswordResetOptions> passwordResetOptions,
+        IDateTimeProvider clock)
     {
         _options = options.Value;
+        _passwordResetOptions = passwordResetOptions.Value;
         _clock = clock;
     }
 
@@ -62,21 +67,32 @@ public sealed class JwtTokenService : ITokenService
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
 
-    public string GenerateRefreshToken()
+    public string GenerateRefreshToken() => GenerateOpaqueUrlToken(64);
+
+    public string HashRefreshToken(string refreshToken) => Sha256Hex(refreshToken);
+
+    public DateTimeOffset GetRefreshTokenExpiry() =>
+        _clock.UtcNow.AddDays(_options.RefreshTokenDays);
+
+    public string GeneratePasswordResetToken() => GenerateOpaqueUrlToken(32);
+
+    public string HashPasswordResetToken(string resetToken) => Sha256Hex(resetToken);
+
+    public DateTimeOffset GetPasswordResetTokenExpiry() =>
+        _clock.UtcNow.AddMinutes(_passwordResetOptions.TokenMinutes);
+
+    private static string GenerateOpaqueUrlToken(int byteLength)
     {
-        var bytes = RandomNumberGenerator.GetBytes(64);
+        var bytes = RandomNumberGenerator.GetBytes(byteLength);
         return Convert.ToBase64String(bytes)
             .Replace('+', '-')
             .Replace('/', '_')
             .TrimEnd('=');
     }
 
-    public string HashRefreshToken(string refreshToken)
+    private static string Sha256Hex(string input)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
-
-    public DateTimeOffset GetRefreshTokenExpiry() =>
-        _clock.UtcNow.AddDays(_options.RefreshTokenDays);
 }

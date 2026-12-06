@@ -10,7 +10,20 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("users", t =>
         {
-            t.HasCheckConstraint("ck_users_status", "status IN ('ACTIVE','SUSPENDED','DELETED')");
+            t.HasCheckConstraint(
+                "ck_users_status",
+                "status IN ('PENDING_VERIFICATION','ACTIVE','SUSPENDED','DELETED')");
+            t.HasCheckConstraint(
+                "ck_users_phone_number_e164",
+                "phone_number ~ '^\\+[1-9][0-9]{7,14}$'");
+            t.HasCheckConstraint(
+                "ck_users_email_normalized",
+                "email = lower(btrim(email))");
+            t.HasCheckConstraint(
+                "ck_users_status_phone_verified",
+                "(status = 'ACTIVE' AND phone_verified_at IS NOT NULL) OR " +
+                "(status = 'PENDING_VERIFICATION' AND phone_verified_at IS NULL) OR " +
+                "(status IN ('SUSPENDED','DELETED'))");
         });
 
         builder.HasKey(u => u.Id).HasName("pk_users");
@@ -40,14 +53,19 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.PhoneNumber)
             .HasColumnName("phone_number")
             .HasColumnType("varchar(30)")
-            .HasMaxLength(30);
+            .HasMaxLength(30)
+            .IsRequired();
+
+        builder.Property(u => u.PhoneVerifiedAt)
+            .HasColumnName("phone_verified_at")
+            .HasColumnType("timestamptz");
 
         builder.Property(u => u.Status)
             .HasColumnName("status")
             .HasColumnType("varchar(20)")
             .HasMaxLength(20)
             .HasConversion<string>()
-            .HasDefaultValue(UserStatus.ACTIVE)
+            .HasDefaultValue(UserStatus.PENDING_VERIFICATION)
             .IsRequired();
 
         builder.Property(u => u.DeletedAt)
@@ -69,5 +87,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.Email)
             .IsUnique()
             .HasDatabaseName("uq_users_email");
+
+        builder.HasIndex(u => u.PhoneNumber)
+            .IsUnique()
+            .HasDatabaseName("uq_users_phone_number");
     }
 }

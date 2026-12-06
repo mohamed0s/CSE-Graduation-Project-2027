@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Backend.Application.Auth;
 using Backend.Application.Common.Interfaces;
@@ -53,6 +54,56 @@ public static class DependencyInjection
         if (!hasValidSecret && !isDevelopment)
         {
             throw new InvalidOperationException("Required configuration 'Jwt:Secret' must be at least 32 characters in non-Development environments.");
+        }
+
+        services.AddOptions<PasswordResetOptions>()
+            .Bind(configuration.GetSection(PasswordResetOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        var otpOptions = configuration.GetSection(OtpOptions.SectionName).Get<OtpOptions>() ?? new OtpOptions();
+        var hasValidOtpSecret = !string.IsNullOrWhiteSpace(otpOptions.Secret) && otpOptions.Secret.Length >= 32;
+        if (!hasValidOtpSecret && !isDevelopment)
+        {
+            throw new InvalidOperationException("Required configuration 'Otp:Secret' must be at least 32 characters in non-Development environments.");
+        }
+
+        if (isDevelopment && otpOptions.EnableDevRetrievalEndpoint &&
+            (string.IsNullOrWhiteSpace(otpOptions.DevRetrievalKey) || otpOptions.DevRetrievalKey.Length < 32))
+        {
+            throw new InvalidOperationException("When 'Otp:EnableDevRetrievalEndpoint' is true in Development, 'Otp:DevRetrievalKey' must be at least 32 characters.");
+        }
+
+        var devFallbackOtpSecret = hasValidOtpSecret
+            ? otpOptions.Secret
+            : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+        services.AddOptions<OtpOptions>()
+            .Bind(configuration.GetSection(OtpOptions.SectionName))
+            .PostConfigure(opts =>
+            {
+                if (isDevelopment && (string.IsNullOrWhiteSpace(opts.Secret) || opts.Secret.Length < 32))
+                {
+                    opts.Secret = devFallbackOtpSecret;
+                }
+            })
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddSingleton<IOtpService, HmacOtpService>();
+        services.AddSingleton<IAuthCooldownStore, InMemoryAuthCooldownStore>();
+
+        if (isDevelopment)
+        {
+            services.AddSingleton<IDevOtpStore, InMemoryDevOtpStore>();
+            services.AddSingleton<ISmsProvider, DevSmsProvider>();
+            services.AddSingleton<IDevEmailStore, InMemoryDevEmailStore>();
+            services.AddSingleton<IEmailSender, DevEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<ISmsProvider, UnconfiguredSmsProvider>();
+            services.AddSingleton<IEmailSender, UnconfiguredEmailSender>();
         }
 
         services.AddAuthentication(options =>
