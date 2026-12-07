@@ -9,6 +9,7 @@ using Backend.Api.Swagger;
 using Backend.Application;
 using Backend.Application.Auth;
 using Backend.Application.Common.Interfaces;
+using Backend.Application.Locations;
 using Backend.Infrastructure;
 using Backend.Infrastructure.Identity;
 using Backend.Infrastructure.Options;
@@ -67,6 +68,7 @@ builder.Services.AddControllers()
         };
     });
 builder.Services.AddProblemDetails();
+builder.Services.AddResponseCaching();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -218,10 +220,31 @@ builder.Services.AddSwaggerGen(options =>
     }
 
     options.SchemaFilter<AuthSwaggerSchemaFilter>();
+    options.SchemaFilter<LocationsSwaggerSchemaFilter>();
     options.OperationFilter<AuthSwaggerOperationFilter>();
 });
 
 var app = builder.Build();
+
+if (args.Contains("--seed-locations", StringComparer.OrdinalIgnoreCase))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("The '--seed-locations' command is restricted to Development environment.");
+    }
+
+    using var seedScope = app.Services.CreateScope();
+    var importer = seedScope.ServiceProvider.GetRequiredService<IAdministrativeLocationImporter>();
+    var result = await importer.ImportFromFileAsync();
+    Log.Information(
+        "Administrative locations seeded: Total={TotalRead}, Inserted={Inserted}, Updated={Updated}, Unchanged={Unchanged}, SkippedManual={SkippedManuallyManaged}",
+        result.TotalRead,
+        result.Inserted,
+        result.Updated,
+        result.Unchanged,
+        result.SkippedManuallyManaged);
+    return;
+}
 
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
@@ -258,6 +281,7 @@ else
 
 app.UseForwardedHeaders();
 app.UseCors("DefaultCors");
+app.UseResponseCaching();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

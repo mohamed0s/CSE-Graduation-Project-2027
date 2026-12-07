@@ -33,6 +33,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
 
     public DbSet<Zone> Zones => Set<Zone>();
+    public DbSet<AdministrativeLocation> AdministrativeLocations => Set<AdministrativeLocation>();
     public DbSet<Provider> Providers => Set<Provider>();
     public DbSet<ProviderLocation> ProviderLocations => Set<ProviderLocation>();
 
@@ -105,11 +106,66 @@ public class AppDbContext : DbContext, IAppDbContext
             cancellationToken);
     }
 
+    public async Task LockAdministrativeLocationsImportAsync(CancellationToken cancellationToken = default)
+    {
+        if (Database.IsNpgsql())
+        {
+            await Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({"administrative_locations_import"}, 0))",
+                cancellationToken);
+        }
+    }
+
     public Task<int> TryConsumePasswordResetTokenAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         return PasswordResetTokens
             .Where(t => t.TokenHash == tokenHash && t.UsedAt == null && t.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
+    }
+
+    [DbFunction("translate", IsBuiltIn = true)]
+    public static string PgTranslate(string input, string fromChars, string toChars) =>
+        throw new NotSupportedException();
+
+    [DbFunction("regexp_replace", IsBuiltIn = true)]
+    public static string PgRegexpReplace(string input, string pattern, string replacement, string flags) =>
+        throw new NotSupportedException();
+
+    public IQueryable<AdministrativeLocation> SearchAdministrativeLocations(string searchTerm)
+    {
+        var query = AdministrativeLocations.AsNoTracking().Where(l => l.IsActive);
+
+        if (Database.IsNpgsql())
+        {
+            var escapedEn = searchTerm
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal);
+            var patternEn = $"%{escapedEn}%";
+
+            var normalizedAr = Backend.Application.Locations.ArabicTextNormalizer.Normalize(searchTerm);
+            var escapedAr = normalizedAr
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal);
+            var patternAr = $"%{escapedAr}%";
+
+            return query.Where(l =>
+                EF.Functions.ILike(l.NameEn, patternEn, "\\") ||
+                EF.Functions.ILike(
+                    PgTranslate(
+                        PgRegexpReplace(l.NameLocal, "[\u064B-\u065F\u0670]", "", "g"),
+                        "\u0623\u0625\u0622\u0649\u0629",
+                        "\u0627\u0627\u0627\u064A\u0647"),
+                    patternAr,
+                    "\\"));
+        }
+
+        var lower = searchTerm.ToLowerInvariant();
+        var normLower = Backend.Application.Locations.ArabicTextNormalizer.Normalize(searchTerm).ToLowerInvariant();
+        return query.Where(l =>
+            l.NameEn.ToLower().Contains(lower) ||
+            l.NameLocal.ToLower().Contains(normLower));
     }
 
     public bool IsUniqueConstraintViolation(DbUpdateException exception) =>
@@ -130,6 +186,22 @@ public class AppDbContext : DbContext, IAppDbContext
         var now = DateTimeOffset.UtcNow;
 
         foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                if (entry.Entity.CreatedAt == default)
+                {
+                    entry.Entity.CreatedAt = now;
+                }
+                entry.Entity.UpdatedAt = now;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAt = now;
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AdministrativeLocation>())
         {
             if (entry.State == EntityState.Added)
             {

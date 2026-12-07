@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Backend.Application.Auth;
 using Backend.Application.Common.Interfaces;
+using Backend.Application.Locations;
+using Backend.Infrastructure.Data;
 using Backend.Infrastructure.Identity;
 using Backend.Infrastructure.Options;
 using Backend.Infrastructure.Persistence;
@@ -40,6 +42,10 @@ public static class DependencyInjection
                 npgsql => npgsql.UseNetTopologySuite()));
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.AddOptions<AdministrativeLocationImportOptions>()
+            .Bind(configuration.GetSection(AdministrativeLocationImportOptions.SectionName));
+        services.AddScoped<IAdministrativeLocationImporter, AdministrativeLocationImporter>();
 
         var jwtOptionsBuilder = services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName));

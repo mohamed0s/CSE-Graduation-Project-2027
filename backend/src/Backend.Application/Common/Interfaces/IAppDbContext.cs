@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<CustomerProfile> CustomerProfiles { get; }
 
     DbSet<Zone> Zones { get; }
+    DbSet<AdministrativeLocation> AdministrativeLocations { get; }
     DbSet<Provider> Providers { get; }
     DbSet<ProviderLocation> ProviderLocations { get; }
 
@@ -60,7 +61,9 @@ public interface IAppDbContext
     Task LockUserForUpdateAsync(Guid userId, CancellationToken cancellationToken = default);
     Task LockPhoneScopeAsync(string normalizedPhone, CancellationToken cancellationToken = default);
     Task LockRegistrationScopeAsync(string normalizedEmail, string normalizedPhone, CancellationToken cancellationToken = default);
+    Task LockAdministrativeLocationsImportAsync(CancellationToken cancellationToken = default);
     Task<int> TryConsumePasswordResetTokenAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default);
+    IQueryable<AdministrativeLocation> SearchAdministrativeLocations(string searchTerm);
     bool IsUniqueConstraintViolation(DbUpdateException exception);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

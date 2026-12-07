@@ -25,7 +25,7 @@ public class CoreModelConfigurationTests
         context.GetService<IDesignTimeModel>().Model;
 
     [Fact]
-    public void Model_ShouldContainAll34ApprovedTables()
+    public void Model_ShouldContainAll35ApprovedTables()
     {
         using var context = CreateNpgsqlContext();
         var tableNames = context.Model.GetEntityTypes()
@@ -33,7 +33,8 @@ public class CoreModelConfigurationTests
             .OrderBy(n => n)
             .ToList();
 
-        Assert.Equal(34, tableNames.Count);
+        Assert.Equal(35, tableNames.Count);
+        Assert.Contains("administrative_locations", tableNames);
         Assert.Contains("phone_otps", tableNames);
         Assert.Contains("password_reset_tokens", tableNames);
         Assert.Contains("providers", tableNames);
@@ -77,6 +78,34 @@ public class CoreModelConfigurationTests
 
         var check = entity.GetCheckConstraints().SingleOrDefault(c => c.Name == "ck_providers_provider_type");
         Assert.NotNull(check);
+    }
+
+    [Fact]
+    public void AdministrativeLocation_ShouldHaveStringPk_RestrictParentFk_UniqueSlug_AndCheckConstraints()
+    {
+        using var context = CreateNpgsqlContext();
+        var entity = GetDesignTimeModel(context).FindEntityType(typeof(AdministrativeLocation))!;
+
+        Assert.Equal("administrative_locations", entity.GetTableName());
+        Assert.Equal("pk_administrative_locations", entity.FindPrimaryKey()!.GetName());
+
+        var idProp = entity.FindProperty(nameof(AdministrativeLocation.Id))!;
+        Assert.Equal("id", idProp.GetColumnName());
+        Assert.Equal("varchar(32)", idProp.GetColumnType());
+        Assert.Equal(ValueGenerated.Never, idProp.ValueGenerated);
+
+        var parentFk = entity.GetForeignKeys().Single(fk =>
+            fk.GetConstraintName() == "fk_administrative_locations_administrative_locations_parent_id");
+        Assert.Equal(DeleteBehavior.Restrict, parentFk.DeleteBehavior);
+
+        var slugIndex = entity.GetIndexes().Single(i => i.GetDatabaseName() == "uq_administrative_locations_slug");
+        Assert.True(slugIndex.IsUnique);
+
+        var checkNames = entity.GetCheckConstraints().Select(c => c.Name).ToList();
+        Assert.Contains("ck_administrative_locations_level", checkNames);
+        Assert.Contains("ck_administrative_locations_latitude", checkNames);
+        Assert.Contains("ck_administrative_locations_longitude", checkNames);
+        Assert.Contains("ck_administrative_locations_parent_by_level", checkNames);
     }
 
     [Fact]

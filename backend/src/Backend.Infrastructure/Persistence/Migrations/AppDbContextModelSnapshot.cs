@@ -739,6 +739,124 @@ namespace Backend.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Backend.Domain.Geography.AdministrativeLocation", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsManuallyManaged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_manually_managed");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("level");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameLocal")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("name_local");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasDefaultValue("OCHA COD-AB (HDX)")
+                        .HasColumnName("source_name");
+
+                    b.Property<string>("SourceVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("1.0.0")
+                        .HasColumnName("source_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_administrative_locations");
+
+                    b.HasIndex("NameEn")
+                        .HasDatabaseName("ix_administrative_locations_name_en");
+
+                    b.HasIndex("NameLocal")
+                        .HasDatabaseName("ix_administrative_locations_name_local");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_administrative_locations_parent_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("uq_administrative_locations_slug");
+
+                    b.HasIndex("Level", "IsActive")
+                        .HasDatabaseName("ix_administrative_locations_level_is_active");
+
+                    b.HasIndex("ParentId", "Level", "IsActive")
+                        .HasDatabaseName("ix_administrative_locations_parent_id_level_is_active");
+
+                    b.ToTable("administrative_locations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_administrative_locations_latitude", "latitude >= -90 AND latitude <= 90");
+
+                            t.HasCheckConstraint("ck_administrative_locations_level", "level IN ('GOVERNORATE','DISTRICT','SHIYAKHA')");
+
+                            t.HasCheckConstraint("ck_administrative_locations_longitude", "longitude >= -180 AND longitude <= 180");
+
+                            t.HasCheckConstraint("ck_administrative_locations_parent_by_level", "(level = 'GOVERNORATE' AND parent_id IS NULL) OR (level <> 'GOVERNORATE' AND parent_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Backend.Domain.Geography.Zone", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2457,6 +2575,17 @@ namespace Backend.Infrastructure.Persistence.Migrations
                     b.Navigation("ProviderLocation");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Geography.AdministrativeLocation", b =>
+                {
+                    b.HasOne("Backend.Domain.Geography.AdministrativeLocation", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_administrative_locations_administrative_locations_parent_id");
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("Backend.Domain.Geography.Zone", b =>
                 {
                     b.HasOne("Backend.Domain.Geography.Zone", "ParentZone")
@@ -2880,6 +3009,11 @@ namespace Backend.Infrastructure.Persistence.Migrations
                     b.Navigation("MenuItems");
 
                     b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Geography.AdministrativeLocation", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("Backend.Domain.Geography.Zone", b =>

@@ -1,4 +1,5 @@
 using Backend.Application.Auth;
+using Backend.Application.Locations;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddSingleton<IPhoneNumberNormalizer, PhoneNumberNormalizer>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ILocationService, LocationService>();
         return services;
     }
 }
